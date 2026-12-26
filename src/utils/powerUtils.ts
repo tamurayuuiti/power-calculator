@@ -1,7 +1,16 @@
-// src/utils/powerUtils.js
+// src/utils/powerUtils.ts
 // 累乗計算のロジックを担当するユーティリティ関数
 
-export const performCalculation = (baseStr, expStr) => {
+export interface CalculationResult {
+  /** 正確な値。整数どうしで指数が0以上のときだけ入り、10,000文字を超える分は省略する */
+  exact: string | null;
+  /** 概算値。正確な値が20桁以下なら、その値をそのまま入れる */
+  exponential: string;
+  /** 整数部分の桁数。絶対値が1未満なら0 */
+  digits: number;
+}
+
+export const performCalculation = (baseStr: string, expStr: string): CalculationResult => {
   const bStr = baseStr.trim();
   const eStr = expStr.trim();
 
@@ -31,9 +40,9 @@ export const performCalculation = (baseStr, expStr) => {
   const isIntegerBase = /^-?\d+$/.test(bStr);
   const isIntegerExp = /^-?\d+$/.test(eStr);
 
-  let exact = null;
-  let exponential = "";
-  let digits = 0;
+  let exact: string | null = null;
+  let exponential: string;
+  let digits: number;
 
   // 底も指数も整数の場合のみ、BigIntで高精度計算を実施
   if (isIntegerBase && isIntegerExp && eNum >= 0) {

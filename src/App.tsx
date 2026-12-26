@@ -1,21 +1,21 @@
-// src/App.jsx
+// src/App.tsx
 
 import { useState } from 'react';
-import InputField from './components/InputField';
-import ResultSection from './components/ResultSection';
-import { performCalculation } from './utils/powerUtils';
+import type { KeyboardEvent } from 'react';
+import InputField from '@/components/InputField';
+import ResultSection from '@/components/ResultSection';
+import { performCalculation } from '@/utils/powerUtils';
+import type { CalculationResult } from '@/utils/powerUtils';
 
 export default function App() {
   const [base, setBase] = useState("");
   const [exponent, setExponent] = useState("");
   
   const [isCalculating, setIsCalculating] = useState(false);
-  const [error, setError] = useState(null);
-  const [result, setResult] = useState(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CalculationResult | null>(null);
 
-  const handleCalculate = (e) => {
-    if (e) e.preventDefault();
-    
+  const handleCalculate = () => {
     setError(null);
     setResult(null);
     setIsCalculating(true);
@@ -26,14 +26,14 @@ export default function App() {
         const data = performCalculation(base, exponent);
         setResult(data);
       } catch (err) {
-        setError(err.message);
+        setError(err instanceof Error ? err.message : String(err));
       } finally {
         setIsCalculating(false);
       }
     }, 50);
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
       handleCalculate();

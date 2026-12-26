@@ -1,7 +1,18 @@
-// src/components/InputField.jsx
+// src/components/InputField.tsx
 // 入力フィールドコンポーネント
 
-const InputField = ({ id, label, value, onChange, onKeyDown, placeholder }) => (
+import type { ChangeEventHandler, KeyboardEventHandler } from 'react';
+
+interface InputFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: ChangeEventHandler<HTMLInputElement>;
+  onKeyDown: KeyboardEventHandler<HTMLInputElement>;
+  placeholder: string;
+}
+
+const InputField = ({ id, label, value, onChange, onKeyDown, placeholder }: InputFieldProps) => (
   <div className="flex flex-col gap-2">
     <label htmlFor={id} className="text-sm font-bold text-slate-600">
       {label}
