@@ -10,6 +10,49 @@ export interface CalculationResult {
   digits: number;
 }
 
+// これより絶対値が小さい数は、Number では有効桁数が減るか0になる
+const MIN_NORMAL = 2 ** -1022;
+
+const INFINITY_PATTERN = /^[+-]?Infinity$/;
+
+// 0 でない10進数の文字列から、絶対値の常用対数を求める。
+// Number で正しく表せない大きさのときは、先頭の数字と桁の位置から計算する
+const log10Abs = (str: string, num: number): number => {
+  const abs = Math.abs(num);
+  const match = /^[+-]?(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(str);
+  if (!match || (abs >= MIN_NORMAL && abs !== Infinity)) return Math.log10(abs);
+
+  const [, integerPart, fractionPart, exponentPart = "0"] = match;
+  const mantissa = integerPart + fractionPart;
+  const first = mantissa.search(/[1-9]/);
+  const leading = Number(`${mantissa[first]}.${mantissa.slice(first + 1, first + 18)}`);
+  return Math.log10(leading) + integerPart.length - 1 - first + Number(exponentPart);
+};
+
+// 整数を16桁に四捨五入した指数表記にする（Number の toExponential(15) と同じ形）
+const formatInteger = (value: string): string => {
+  const sign = value.startsWith("-") ? "-" : "";
+  const abs = value.replace("-", "");
+  let exponent = abs.length - 1;
+  let head = (BigInt(abs.slice(0, 16)) + (abs[16] >= "5" ? 1n : 0n)).toString();
+  if (head.length > 16) {
+    head = head.slice(0, 16);
+    exponent += 1;
+  }
+  return `${sign}${head[0]}.${head.slice(1)}e+${exponent}`;
+};
+
+// 常用対数から指数表記を作る。対数の誤差を考え、9桁に留める
+const formatFromLog10 = (log: number, sign: string): string => {
+  let exponent = Math.floor(log);
+  let mantissa = (10 ** (log - exponent)).toFixed(8);
+  if (mantissa.startsWith("10")) {
+    mantissa = "1.00000000";
+    exponent += 1;
+  }
+  return `${sign}${mantissa}e${exponent < 0 ? "-" : "+"}${Math.abs(exponent)}`;
+};
+
 export const performCalculation = (baseStr: string, expStr: string): CalculationResult => {
   const bStr = baseStr.trim();
   const eStr = expStr.trim();
@@ -23,7 +66,7 @@ export const performCalculation = (baseStr: string, expStr: string): Calculation
   const eNum = Number(eStr);
 
   // 数値以外への対応
-  if (isNaN(bNum) || isNaN(eNum)) {
+  if (isNaN(bNum) || isNaN(eNum) || INFINITY_PATTERN.test(bStr) || INFINITY_PATTERN.test(eStr)) {
     throw new Error("⚠️ 有効な数字を入力してください");
   }
 
@@ -32,8 +75,17 @@ export const performCalculation = (baseStr: string, expStr: string): Calculation
     throw new Error("⚠️ 許容範囲を超えています (指数は±1,000,000以内にしてください)");
   }
 
-  // 制限値のチェック2: 桁数によるフリーズ防止 (bNumが0や1のときは除外)
-  if (bNum !== 0 && Math.abs(bNum) !== 1 && Math.abs(eNum * Math.log10(Math.abs(bNum))) > 100000) {
+  // 小さすぎて Number では0になる数と、本当の0を区別する
+  const isZeroBase = bNum === 0 && !/^[^e]*[1-9]/i.test(bStr);
+  if (isZeroBase && eNum < 0) {
+    throw new Error("⚠️ 0 の負の累乗は計算できません (0で割る計算になります)");
+  }
+
+  // 結果の絶対値の常用対数。底が0のときは使わない
+  const resultLog = isZeroBase || eNum === 0 ? 0 : eNum * log10Abs(bStr, bNum);
+
+  // 制限値のチェック2: 桁数によるフリーズ防止
+  if (Math.abs(resultLog) > 100000) {
     throw new Error("⚠️ 許容範囲を超えています (計算結果が約10万桁を超えるため処理を制限しました)");
   }
 
@@ -55,9 +107,7 @@ export const performCalculation = (baseStr: string, expStr: string): Calculation
 
     // 指数表記の生成
     if (digits > 20) {
-      const sign = resultBig < 0n ? "-" : "";
-      const absStr = fullExactStr.replace("-", "");
-      exponential = `${sign}${absStr[0]}.${absStr.slice(1, 16)}e+${digits - 1}`;
+      exponential = formatInteger(fullExactStr);
     } else {
       exponential = fullExactStr;
     }
@@ -70,23 +120,36 @@ export const performCalculation = (baseStr: string, expStr: string): Calculation
 
   } else {
     // 少数や負の指数の場合は標準のべき乗計算にフォールバック
-    if (bNum < 0 && !Number.isInteger(eNum)) {
+    const isNegativeBase = bStr.startsWith("-") && !isZeroBase;
+    if (isNegativeBase && !Number.isInteger(eNum)) {
       throw new Error("⚠️ 虚数となる計算は現在のバージョンではサポートされていません");
     }
 
     const res = bNum ** eNum;
-    
-    if (!Number.isFinite(res) || isNaN(res)) {
+    const isBaseRepresentable =
+      isZeroBase || (Math.abs(bNum) >= MIN_NORMAL && Number.isFinite(bNum));
+
+    const isTooLarge = isBaseRepresentable
+      ? !Number.isFinite(res)
+      : resultLog >= Math.log10(Number.MAX_VALUE);
+
+    if (isTooLarge) {
       throw new Error("⚠️ 計算エラー: INFINITY (計算結果が大きすぎます)");
     }
 
-    exponential = res.toExponential(15).replace(/\+/, '');
-    
+    if (isZeroBase || eNum === 0 || (isBaseRepresentable && Math.abs(res) >= MIN_NORMAL)) {
+      exponential = res.toExponential(15);
+    } else {
+      // 底か結果が Number で正しく表せないときは、対数から概算する
+      const sign = isNegativeBase && eNum % 2 !== 0 ? "-" : "";
+      exponential = formatFromLog10(resultLog, sign);
+    }
+
     // 概算桁数の計算 (0の境界値問題に対応)
-    if (bNum === 0) {
+    if (isZeroBase) {
       digits = 1;
     } else {
-      digits = Math.abs(res) >= 1 ? Math.floor(eNum * Math.log10(Math.abs(bNum))) + 1 : 0;
+      digits = resultLog >= 0 ? Math.floor(resultLog) + 1 : 0;
     }
   }
 
