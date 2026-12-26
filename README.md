@@ -1,17 +1,24 @@
 # Power Calculator
 
-React + Vite による累乗計算アプリケーションです。
+React + TypeScript + Vite による累乗計算アプリケーションです。
 
 BigInt を活用し、標準の Number 型では扱えない巨大な整数の累乗計算を高精度に実行します。
+
+公開 URL: https://power-calculator-beige.vercel.app
 
 ---
 
 ## 技術スタック
 
 * React
+* TypeScript
 * Vite
 * Tailwind CSS
 * BigInt
+* ESLint
+* Vitest
+
+Node.js は 22.13 以上の 22 系、24 系、または 26 以上が必要です。
 
 ---
 
@@ -19,15 +26,16 @@ BigInt を活用し、標準の Number 型では扱えない巨大な整数の�
 
 ```text
 power-calculator/
+├── public/            # favicon など
 ├── src/
 │   ├── components/    # UIコンポーネント
-│   ├── utils/         # 計算ロジック
-│   ├── App.jsx
-│   ├── main.jsx
+│   ├── utils/         # 計算ロジックとテスト
+│   ├── App.tsx
+│   ├── main.tsx
 │   └── index.css
 │
 ├── package.json
-├── vite.config.js
+├── vite.config.ts
 └── README.md
 ```
 
@@ -68,6 +76,15 @@ dist/
 ```
 
 へ出力されます。
+
+---
+
+## テストと lint
+
+```bash
+npm test
+npm run lint
+```
 
 ---
 
@@ -119,5 +136,5 @@ GitHub リポジトリと連携することで、Push 時に自動ビルド・�
 
 * 累乗計算ロジックは `src/utils` に集約する
 * UI コンポーネントは `src/components` に配置する
-* 状態管理は `src/App.jsx` を起点に行う
+* 状態管理は `src/App.tsx` を起点に行う
 * 巨大数計算に関する制約変更時は桁数判定ロジックも合わせて確認する

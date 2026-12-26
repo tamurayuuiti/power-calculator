@@ -1,9 +1,15 @@
-// src/components/ResultSection.jsx
+// src/components/ResultSection.tsx
 // 計算結果やエラーメッセージを表示するコンポーネント
 
 import ResultCard from './ResultCard';
+import type { CalculationResult } from '@/utils/powerUtils';
 
-const ResultSection = ({ result, error }) => {
+interface ResultSectionProps {
+  result: CalculationResult | null;
+  error: string | null;
+}
+
+const ResultSection = ({ result, error }: ResultSectionProps) => {
   // 表示すべきデータがない場合は何もレンダリングしない
   if (!result && !error) return null;
 

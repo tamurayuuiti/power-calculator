@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* 端末の標準フォントで表示する */
+@theme {
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+}
